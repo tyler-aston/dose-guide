@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Insulin Dosing Guide</title>
+
+<!-- Home screen app meta tags (iOS) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dose Guide">
+
+<!-- Home screen app meta tags (Android/Chrome) -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1a2e">
+
+<!-- Home screen icon (inline SVG as data URI — blue syringe on white) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODAiIGhlaWdodD0iMTgwIiB2aWV3Qm94PSIwIDAgMTgwIDE4MCI+PHJlY3Qgd2lkdGg9IjE4MCIgaGVpZ2h0PSIxODAiIHJ4PSI0MCIgZmlsbD0iIzI1NjNlYiIvPjx0ZXh0IHg9IjkwIiB5PSIxMTUiIGZvbnQtZmFtaWx5PSItYXBwbGUtc3lzdGVtLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iOTAiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IndoaXRlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5BPC90ZXh0Pjwvc3ZnPg==">
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { height: 100%; -webkit-text-size-adjust: 100%; overflow-x: hidden; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f8f9fa; color: #333;
+    padding: 24px;
+    padding-top: max(24px, env(safe-area-inset-top, 24px));
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 24px));
+    min-height: 100%;
+    overflow-x: hidden;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 22px; color: #1a1a2e; margin-bottom: 4px; }
+  .subtitle { color: #666; font-size: 14px; margin-bottom: 24px; }
+  .disclaimer { background: #fff3cd; border: 1px solid #ffc107; border-radius: 8px; padding: 12px 16px; font-size: 13px; color: #856404; margin-bottom: 24px; line-height: 1.5; }
+
+  .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 24px; margin-bottom: 20px; }
+  .card h2 { font-size: 16px; color: #1a1a2e; margin-bottom: 16px; }
+
+  /* Collapsible sections */
+  .collapsible-toggle { display: none; }
+  .collapsible-header {
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; -webkit-user-select: none; user-select: none;
+  }
+  .collapsible-header::after {
+    content: '\25BC'; font-size: 12px; color: #999; transition: transform 0.2s;
+  }
+  .collapsible-toggle:checked + .card .collapsible-header::after,
+  .collapsible-toggle:checked + .collapsible-header::after {
+    transform: rotate(-180deg);
+  }
+  .collapsible-body { display: none; margin-top: 16px; }
+  .collapsible-toggle:checked ~ .card .collapsible-body,
+  .collapsible-toggle:checked + .collapsible-header + .collapsible-body {
+    display: block;
+  }
+  /* Calculator card always visible */
+  .calc-card .collapsible-body { display: block !important; }
+
+  /* Chart */
+  .chart-container { position: relative; width: 100%; height: 320px; margin-bottom: 8px; }
+  .chart-svg { width: 100%; height: 100%; }
+  .chart-note { font-size: 12px; color: #999; text-align: center; }
+
+  /* Correction table */
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -4px;  /* let the scroll area reach closer to card edges */
+  }
+  .correction-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .correction-table th { background: #f0f4f8; padding: 10px 12px; text-align: left; font-weight: 600; border-bottom: 2px solid #dee2e6; }
+  .correction-table td { padding: 10px 12px; border-bottom: 1px solid #eee; }
+  .correction-table tr:hover { background: #f8f9ff; }
+  .time-cell { font-weight: 600; white-space: nowrap; }
+  .isf-cell { font-weight: 600; color: #2563eb; }
+  .warning-row { background: #fff5f5; }
+  .warning-row:hover { background: #fff0f0; }
+  .warning-badge { display: inline-block; background: #ef4444; color: white; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-weight: 600; }
+  .caution-badge { display: inline-block; background: #f59e0b; color: white; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; font-weight: 600; }
+  .sample-note { font-size: 11px; color: #999; }
+
+  /* Calculator — mobile-first */
+  .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .calc-field label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; font-weight: 500; }
+  .calc-field select, .calc-field input {
+    width: 100%; padding: 14px 12px; border: 1px solid #ddd; border-radius: 10px;
+    font-size: 18px; background: #f8f9fa;
+    -webkit-appearance: none; appearance: none;
+  }
+  .calc-field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23666'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+    padding-right: 32px;
+  }
+  .calc-field input:focus, .calc-field select:focus { outline: none; border-color: #2563eb; background: white; }
+  .calc-result { background: #f0f7ff; border: 2px solid #2563eb; border-radius: 12px; padding: 20px; text-align: center; }
+  .calc-result .big-number { font-size: 36px; font-weight: 700; color: #2563eb; }
+  .calc-result .unit { font-size: 16px; color: #666; }
+  .calc-result .detail { font-size: 13px; color: #888; margin-top: 8px; }
+
+  /* Key insight */
+  .insight { background: linear-gradient(135deg, #eff6ff, #f0f7ff); border-left: 4px solid #2563eb; padding: 16px 20px; border-radius: 0 8px 8px 0; margin-bottom: 20px; }
+  .insight h3 { font-size: 14px; color: #1e40af; margin-bottom: 6px; }
+  .insight p { font-size: 13px; color: #444; line-height: 1.6; }
+
+  /* Mobile overrides */
+  @media (max-width: 600px) {
+    body { padding: 12px; padding-top: max(12px, env(safe-area-inset-top, 12px)); }
+    h1 { font-size: 20px; }
+    .calc-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { padding: 14px; }
+    .correction-table { font-size: 12px; }
+    .correction-table th, .correction-table td { padding: 8px 6px; }
+    .chart-container { height: 240px; }
+    /* Let the scroll area reach the card edges on narrow screens */
+    .table-wrap { margin: 0 -14px; padding: 0 14px; }
+
+    .time-hint { display: block; }
+  }
+
+  @media (min-width: 601px) {
+    .time-hint { display: none; }
+  }
+
+  /* Smooth scrolling */
+  html { scroll-behavior: smooth; }
+
+  /* Last updated badge */
+  .updated-badge { font-size: 11px; color: #999; margin-top: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Insulin Dosing Guide</h1>
+  <p class="subtitle">Based on Dexcom Clarity data, November 9 – November 22, 2026 &middot; Correction factor + carb ratios from real meal responses</p>
+
+  <!-- Combined Calculator -->
+  <div class="card calc-card" id="calculator">
+    <h2>Meal + Correction Calculator</h2>
+    <p style="font-size:13px; color:#666; margin-bottom:16px;">Enter what she's about to eat and her current BG to get a combined dose estimate.</p>
+    <div class="calc-grid" style="grid-template-columns: 1fr 1fr;">
+      <div class="calc-field">
+        <label>Carbs in meal (grams)</label>
+        <input type="number" id="mealCarbs" value="55" min="0" max="200" step="1">
+      </div>
+      <div class="calc-field">
+        <label>Current BG (mg/dL)</label>
+        <input type="number" id="currentBG" value="350" min="70" max="500" step="1">
+      </div>
+      <div class="calc-field">
+        <label>Target BG (mg/dL)</label>
+        <input type="number" id="targetBG" value="110" min="70" max="250" step="10">
+        <p id="targetHint" style="font-size:11px; color:#666; margin:4px 0 0;">Pump target for this window</p>
+      </div>
+      <div class="calc-field">
+        <label>Time of Day</label>
+        <select id="timeOfDay">
+          <option value="breakfast">Breakfast (5–10 AM)</option>
+          <option value="lunch">Lunch (10 AM – 2 PM)</option>
+          <option value="afternoon">Afternoon (2–5 PM)</option>
+          <option value="dinner" selected>Dinner (5–9 PM)</option>
+          <option value="night">Night (9 PM+)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Result breakdown -->
+    <div id="calcResult" style="background:#f0f7ff; border:2px solid #2563eb; border-radius:12px; padding:24px; margin-top:8px;">
+      <div style="text-align:center; padding-bottom:14px; margin-bottom:18px; border-bottom:1px solid #cbd5e1; font-size:14px; color:#1e40af;">
+        Calculated for <span id="calcTimeLabel" style="font-weight:700;">Dinner (5-9 PM)</span>
+        <span id="calcTimeMismatch" style="display:none; font-size:11px; color:#b45309; background:#fef3c7; border:1px solid #fde68a; border-radius:4px; padding:2px 6px; margin-left:8px; vertical-align:middle;">⚠ not current time</span>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; text-align:center;">
+        <div>
+          <div style="font-size:13px; color:#888; margin-bottom:4px;">Meal Dose</div>
+          <div id="mealDose" style="font-size:28px; font-weight:700; color:#059669;">3.5u</div>
+          <div id="mealDetail" style="font-size:11px; color:#999;">55g ÷ 15g:1u</div>
+        </div>
+        <div>
+          <div style="font-size:13px; color:#888; margin-bottom:4px;">Correction</div>
+          <div id="corrDose" style="font-size:28px; font-weight:700; color:#2563eb;">3.5u</div>
+          <div id="corrDetail" style="font-size:11px; color:#999;">200 ÷ 56 ISF</div>
+        </div>
+        <div style="border-left:2px solid #ddd; padding-left:16px;">
+          <div style="font-size:13px; color:#888; margin-bottom:4px;">Total Dose</div>
+          <div id="totalDose" style="font-size:36px; font-weight:700; color:#1a1a2e;">7.0u</div>
+          <div id="totalDetail" style="font-size:11px; color:#999;">meal + correction</div>
+        </div>
+      </div>
+      <div style="text-align:center; margin-top:16px; padding-top:12px; border-top:1px solid #cbd5e1; font-size:13px; color:#1e40af;">
+        Half-unit pen dose: <span id="penDose" style="font-weight:700;">7.0u</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Chart -->
+  <div class="card" id="isf-chart">
+    <h2>BG Drop per 0.1u of Fast-Acting Insulin</h2>
+    <p style="font-size:12px; color:#666; margin-bottom:12px;">Updated Nov 22</p>
+    <div class="chart-container">
+      <svg class="chart-svg" viewBox="0 0 700 300" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3b82f6"/>
+            <stop offset="100%" stop-color="#2563eb"/>
+          </linearGradient>
+          <linearGradient id="barWarn" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f87171"/>
+            <stop offset="100%" stop-color="#ef4444"/>
+          </linearGradient>
+          <linearGradient id="barHot" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#34d399"/>
+            <stop offset="100%" stop-color="#059669"/>
+          </linearGradient>
+        </defs>
+
+        <line x1="100" y1="240" x2="650" y2="240" stroke="#999" stroke-width="1.5"/>
+        <text x="95" y="244" text-anchor="end" font-size="11" fill="#999">0</text>
+        <line x1="100" y1="215" x2="650" y2="215" stroke="#eee" stroke-width="1"/>
+        <text x="95" y="219" text-anchor="end" font-size="11" fill="#999">2</text>
+        <line x1="100" y1="190" x2="650" y2="190" stroke="#eee" stroke-width="1"/>
+        <text x="95" y="194" text-anchor="end" font-size="11" fill="#999">4</text>
+        <line x1="100" y1="165" x2="650" y2="165" stroke="#eee" stroke-width="1"/>
+        <text x="95" y="169" text-anchor="end" font-size="11" fill="#999">6</text>
+        <line x1="100" y1="140" x2="650" y2="140" stroke="#eee" stroke-width="1"/>
+        <text x="95" y="144" text-anchor="end" font-size="11" fill="#999">8</text>
+        <line x1="100" y1="115" x2="650" y2="115" stroke="#eee" stroke-width="1"/>
+        <text x="95" y="119" text-anchor="end" font-size="11" fill="#999">10</text>
+        <line x1="100" y1="90" x2="650" y2="90" stroke="#eee" stroke-width="1"/>
+        <text x="95" y="94" text-anchor="end" font-size="11" fill="#999">12</text>
+        <line x1="100" y1="65" x2="650" y2="65" stroke="#eee" stroke-width="1"/>
+        <text x="95" y="69" text-anchor="end" font-size="11" fill="#999">14</text>
+        <line x1="100" y1="40" x2="650" y2="40" stroke="#eee" stroke-width="1"/>
+        <text x="95" y="44" text-anchor="end" font-size="11" fill="#999">16</text>
+
+        <text x="18" y="150" text-anchor="middle" font-size="11" fill="#666" transform="rotate(-90, 18, 150)">mg/dL drop per 0.1u</text>
+
+        <rect x="115" y="128" width="80" height="112" rx="4" fill="url(#barWarn)" opacity="0.8"/>
+        <text x="155" y="148" text-anchor="middle" font-size="13" fill="white" font-weight="600">9*</text>
+        <text x="155" y="268" text-anchor="middle" font-size="11" fill="#dc2626" font-weight="700">5-10am</text>
+        <text x="155" y="281" text-anchor="middle" font-size="10" fill="#bbb">n=17</text>
+
+        <rect x="225" y="128" width="80" height="112" rx="4" fill="url(#barGrad)"/>
+        <text x="265" y="148" text-anchor="middle" font-size="13" fill="white" font-weight="600">9</text>
+        <text x="265" y="268" text-anchor="middle" font-size="11" fill="#666">10am-2pm</text>
+        <text x="265" y="281" text-anchor="middle" font-size="10" fill="#bbb">n=19</text>
+
+        <rect x="335" y="65" width="80" height="175" rx="4" fill="url(#barGrad)"/>
+        <text x="375" y="85" text-anchor="middle" font-size="13" fill="white" font-weight="600">14</text>
+        <text x="375" y="268" text-anchor="middle" font-size="11" fill="#666">2-5pm</text>
+        <text x="375" y="281" text-anchor="middle" font-size="10" fill="#bbb">n=5</text>
+
+        <rect x="445" y="52" width="80" height="188" rx="4" fill="url(#barWarn)" opacity="0.8"/>
+        <text x="485" y="72" text-anchor="middle" font-size="13" fill="white" font-weight="600">15*</text>
+        <text x="485" y="268" text-anchor="middle" font-size="11" fill="#dc2626" font-weight="700">5-9pm</text>
+        <text x="485" y="281" text-anchor="middle" font-size="10" fill="#bbb">n=20</text>
+
+        <rect x="555" y="52" width="80" height="188" rx="4" fill="url(#barGrad)" opacity="0.7"/>
+        <text x="595" y="72" text-anchor="middle" font-size="13" fill="white" font-weight="600">15</text>
+        <text x="595" y="268" text-anchor="middle" font-size="11" fill="#666">9pm+</text>
+        <text x="595" y="281" text-anchor="middle" font-size="10" fill="#bbb">n=36</text>
+
+        <!-- Annotations -->
+        <rect x="110" y="4" width="90" height="18" rx="4" fill="#fef2f2" stroke="#fca5a5" stroke-width="1"/>
+        <text x="155" y="16" text-anchor="middle" font-size="9" fill="#dc2626" font-weight="600">RESISTANT</text>
+        <rect x="440" y="4" width="90" height="18" rx="4" fill="#fef2f2" stroke="#fca5a5" stroke-width="1"/>
+        <text x="485" y="16" text-anchor="middle" font-size="9" fill="#dc2626" font-weight="600">RESISTANT</text>
+
+        <rect x="544" y="4" width="102" height="18" rx="4" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1"/>
+        <text x="595" y="16" text-anchor="middle" font-size="9" fill="#059669" font-weight="600">MOST SENSITIVE</text>
+      </svg>
+    </div>
+    <p class="chart-note">* 5-10am, 5-9pm ISF is an estimate — corrections often underperform here; pre-bolus and tighter ICR matter more.</p>
+  </div>
+
+  <!-- Audit trail: per-window rationale for the current ratios -->
+  <div class="card" id="audit-trail">
+    <h2>This Week's Notes</h2>
+    <p style="font-size:13px; color:#666; margin-bottom:12px;">Why these numbers — what changed, what's holding, and why.</p>
+    <div class="table-wrap">
+      <table class="correction-table" style="font-size:13px;">
+        <thead>
+          <tr>
+            <th>Window</th>
+            <th>ICR</th>
+            <th>ISF</th>
+            <th>Trend</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="warning-row">
+            <td class="time-cell">Breakfast (5–10 AM) <span class="warning-badge">RUNS HIGH</span></td>
+            <td style="color:#ef4444; font-weight:600;">15g:1u</td>
+            <td style="color:#ef4444; font-weight:600;">90</td>
+            <td>1:12 proposed</td>
+            <td style="font-size:12px;">SYNCED 2026-11-22: the pump went from 1:18 to 1:15 between Nov 5 and Nov 8 (every breakfast bolus from Nov 9 used 1:15), but this guide showed 1:18 until today — the usual 15 g breakfast is 1.0 u at 1:15, not 0.8 u. The change helped: the median peak after breakfast fell from 264 to about 235–240, manual corrections after breakfast fell from about 1.8 u to about 0.9 u, and no breakfast dipped below 79 in the two hours after the bolus (the dip-then-climb mornings seen in October are gone). Not enough yet: BG still rises about 80 mg/dL in the first hour (from about 103 at the bolus), 9–11 AM runs above 180 about two-thirds of the time, and each breakfast still needs about 1.2 u of corrections (manual plus the pump's automatic ones) on top of the meal dose. Late top-ups can overshoot: on Nov 19 two 1 u corrections were followed by 67 at 11:42 AM. PROPOSED (under review with the endo — not yet made on the pump; this field mirrors the pump): 1:15 -> 1:12, likely 1:10 after that. Only the 12 AM segment's carb ratio would change; it affects meal boluses only, so nothing changes overnight. Do not change this segment's ISF 90, which also governs midnight–5 AM.</td>
+          </tr>
+          <tr>
+            <td class="time-cell">Lunch (10 AM – 2 PM) <span class="caution-badge">3–5 PM HIGHS</span></td>
+            <td>20g:1u</td>
+            <td>90</td>
+            <td>Split working</td>
+            <td style="font-size:12px;">The 1:20 ratio is unchanged. Since Nov 9 lunch has been given as an extended bolus (about half up front, the rest over 2 hours) so the insulin lines up with lunch digesting during the nap (about 1:30–3:30). It works when it runs to the end: on the 8 days the extension finished, 2:30–5 PM was above 180 about 35% of the time (median 170), against about 53% with the standard lunch boluses of Oct 22–Nov 4. On the 5 days it was stopped early (Nov 13, 18, 19, 20, 21) that figure was about 61% (median 196) — whatever part of the extension has not been delivered when it stops is not given. Lows after lunch are still possible: 3 of 19 lunches dipped below 80 within 4 hours (74, 76, 79), and a 47 reading during the nap on Nov 21 dropped and recovered within 25 minutes, which looks like pressure on the sensor on top of a real fall (no fingerstick was logged). 3–5 PM still runs above 180 a little under half the time. No change to the ratio is proposed.</td>
+          </tr>
+          <tr>
+            <td class="time-cell">Afternoon (2–5 PM)</td>
+            <td>18g:1u</td>
+            <td>140</td>
+            <td>Holding</td>
+            <td style="font-size:12px;">Holding at 1:18 / ISF 1:140. Five snack or early-dinner boluses were started in this window Nov 9–22 (between 3:15 and 4:55 PM); the pump doses them at this segment's 1:18. 2–5 PM ran above 180 about 40% of the time, down from about half in Oct 22–Nov 4 — see Lunch for what drives it. Do not change this window.</td>
+          </tr>
+          <tr class="warning-row">
+            <td class="time-cell">Dinner (5–9 PM) <span class="warning-badge">RUNS HIGH</span></td>
+            <td style="color:#ef4444; font-weight:600;">20g:1u</td>
+            <td style="color:#ef4444; font-weight:600;">150</td>
+            <td>Holding at 1:20</td>
+            <td style="font-size:12px;">SYNCED 2026-11-22: the pump went from 1:22 to 1:20 between Nov 5 and Nov 8 (every dinner bolus from Nov 9 used 1:20), but this guide showed 1:22 until today. The up-front dose now looks about right: BG stays roughly level for the first 90 minutes after the dinner bolus (median 165 at the bolus, 169 at 90 minutes) and no dinner was followed by a reading below 80, though four dipped to 84–88. The problem comes later: BG then climbs — about 100 mg/dL on a typical night, 65 or more on 11 of 13 nights, usually starting between 7 and 9:30 PM — and 9 of 13 dinners were above 180 four hours after the bolus. Three steps of the dinner ratio (1:26 -> 1:22 -> 1:20) have not changed 9 PM–midnight, so a stronger ratio is NOT proposed; see Night for what is under review. Target BG for this segment is 130 on the pump, higher than the 110 used earlier in the day.</td>
+          </tr>
+          <tr>
+            <td class="time-cell">Night (9 PM+) <span class="caution-badge">LATE-EVE HIGHS</span></td>
+            <td>20g:1u</td>
+            <td>150</td>
+            <td>7 PM basal proposed</td>
+            <td style="font-size:12px;">Values shown are the pump's 5 PM segment (1:20 / ISF 150 / target 130), which governs 9 PM–midnight. AFTER MIDNIGHT the pump switches to the 12 AM segment: ISF 90 and target 110, i.e. corrections become substantially stronger — a 2 AM correction using 150/130 will under-dose. Under-dosing is the safe direction, which is why the evening values are published here, but check the clock before correcting. All 36 events this period were corrections. 9 PM–midnight ran above 180 about 68% of the time — the same as before the dinner ratio was strengthened — and 7 PM–2 AM accounts for about 45% of all time above 180. Control-IQ already delivers about 0.24 u/hr from 9 PM to midnight against the programmed 0.1, and it holds BG level near 115 from 4 to 8 AM at about the programmed rate. 3 of 13 nights went below 80 between midnight and 7:45 AM; the lowest (60 at 6:47 AM on Nov 16) followed six small corrections the evening before. PROPOSED (under review with the endo — not yet made on the pump): a new 7 PM segment with basal 0.15 u/hr until midnight. A correction routine (one dose, then wait 2–3 hours unless above 250 and rising) is also under review with the endo. Do NOT tighten anything that acts after midnight.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <p class="updated-badge">Updated November 22, 2026 &middot; Data from November 9 – November 22</p>
+</div>
+
+<script>
+// Time-of-day profiles: ICR (g per unit) and ISF (mg/dL per unit)
+// Generated by build.py from profiles.json — do not edit directly.
+const profiles = {
+  breakfast:  { icr: 15, isf: 90, target: 110,  label: 'Breakfast (5-10 AM)', resistant: true },
+  lunch:      { icr: 20, isf: 90, target: 110,  label: 'Lunch (10 AM-2 PM)' },
+  afternoon:  { icr: 18, isf: 140, target: 110,  label: 'Afternoon (2-5 PM)' },
+  dinner:     { icr: 20, isf: 150, target: 130,  label: 'Dinner (5-9 PM)', resistant: true },
+  night:      { icr: 20, isf: 150, target: 130,  label: 'Night (9 PM+)' }
+};
+
+function roundHalf(n) {
+  return Math.round(n * 2) / 2;
+}
+
+// Pump-style precision; EPSILON keeps exact .x5 values rounding up (1.15 -> 1.2)
+function roundTenth(n) {
+  return Math.round((n + Number.EPSILON) * 10) / 10;
+}
+
+function timeKeyForHour(hour) {
+  if (hour >= 5 && hour < 10) return 'breakfast';
+  if (hour >= 10 && hour < 14) return 'lunch';
+  if (hour >= 14 && hour < 17) return 'afternoon';
+  if (hour >= 17 && hour < 21) return 'dinner';
+  return 'night';
+}
+
+function syncTarget() {
+  const profile = profiles[document.getElementById('timeOfDay').value];
+  document.getElementById('targetBG').value = profile.target;
+  document.getElementById('targetHint').textContent = `Pump target for this window: ${profile.target}`;
+}
+
+function calculate() {
+  const timeKey = document.getElementById('timeOfDay').value;
+  const profile = profiles[timeKey];
+  const carbs = parseFloat(document.getElementById('mealCarbs').value) || 0;
+  const currentBG = parseFloat(document.getElementById('currentBG').value) || 0;
+  const targetBG = parseFloat(document.getElementById('targetBG').value) || profile.target;
+
+  // Show selected window prominently in the result card; flag if it doesn't match the clock
+  document.getElementById('calcTimeLabel').textContent = profile.label;
+  const liveKey = timeKeyForHour(new Date().getHours());
+  document.getElementById('calcTimeMismatch').style.display = (timeKey === liveKey) ? 'none' : 'inline-block';
+
+  // Meal dose
+  const mealUnitsRaw = carbs > 0 ? carbs / profile.icr : 0;
+  const mealUnits = roundTenth(mealUnitsRaw);
+
+  document.getElementById('mealDose').textContent = mealUnits.toFixed(1) + 'u';
+  document.getElementById('mealDetail').textContent =
+    carbs > 0 ? `${carbs}g ÷ ${profile.icr}g:1u` : 'No carbs entered';
+
+  // Correction dose
+  const bgDrop = currentBG - targetBG;
+  let corrUnitsRaw = 0;
+  let corrUnits = 0;
+
+  if (bgDrop > 0 && profile.isf > 0) {
+    corrUnitsRaw = bgDrop / profile.isf;
+    corrUnits = roundTenth(corrUnitsRaw);
+  }
+
+  document.getElementById('corrDose').textContent = corrUnits.toFixed(1) + 'u';
+  if (bgDrop <= 0) {
+    document.getElementById('corrDetail').textContent = 'BG at or below target';
+  } else if (profile.resistant) {
+    document.getElementById('corrDetail').textContent = `${bgDrop} ÷ ~${profile.isf}* ISF`;
+  } else {
+    document.getElementById('corrDetail').textContent = `${bgDrop} ÷ ${profile.isf} ISF`;
+  }
+
+  // Total — sum already-rounded parts so displayed numbers always add up
+  const total = roundTenth(mealUnits + corrUnits);
+
+  document.getElementById('totalDose').textContent = total.toFixed(1) + 'u';
+  document.getElementById('totalDetail').textContent =
+    `${mealUnits.toFixed(1)} meal + ${corrUnits.toFixed(1)} correction`;
+
+  // A pen dose is one injection, so round the whole dose once to the pen's half-unit steps
+  document.getElementById('penDose').textContent = roundHalf(total).toFixed(1) + 'u';
+}
+
+// Attach listeners
+['mealCarbs', 'currentBG', 'targetBG'].forEach(id => {
+  document.getElementById(id).addEventListener('input', calculate);
+});
+document.getElementById('timeOfDay').addEventListener('change', () => {
+  syncTarget();
+  calculate();
+});
+
+// Auto-detect time of day and set dropdown
+document.getElementById('timeOfDay').value = timeKeyForHour(new Date().getHours());
+syncTarget();
+calculate();
+</script>
+</body>
+</html>
